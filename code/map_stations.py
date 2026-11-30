@@ -13,6 +13,7 @@ Run:  python map_stations.py
 Needs: pandas, matplotlib. Optional (nicer output): cartopy (coastline/states), adjustText
 (label de-overlap), folium (interactive map). Whatever is missing is skipped with a message.
 """
+import sys
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -39,8 +40,9 @@ except ImportError:
     HAS_FOLIUM = False
 
 # ===================== EDIT THESE (optional) =====================
-ANALYSIS_DIR = Path("/glade/derecho/scratch/zacharys/HAB_Prediction/data/analysis")
-OUT_DIR = ANALYSIS_DIR / "maps"
+# The script uses the first of these folders that contains station_summary.csv
+ANALYSIS_DIRS = [Path("/glade/derecho/scratch/zacharys/HAB_Prediction/data/analysis"),
+                 Path("/glade/u/home/zacharys/HAB_Prediction/data/analysis")]
 MIN_GOOD_YEARS = 15              # "significant" = at least this many years with enough chl-a samples
 SHOW_OTHER_STATIONS = True       # grey dots for stations with chl-a that don't meet the threshold
 PERMANENT_LABELS = False         # interactive map: True = always show names (cluttered until zoomed in)
@@ -53,7 +55,16 @@ ZOOM_REGIONS = {
 }
 # =================================================================
 
+ANALYSIS_DIR = next((d for d in ANALYSIS_DIRS if (d / "station_summary.csv").exists()), None)
+if ANALYSIS_DIR is None:
+    lines = ["Could not find station_summary.csv. Looked in:"]
+    for d in ANALYSIS_DIRS:
+        lines.append(f"  {d}  ->  " + (", ".join(sorted(f.name for f in d.iterdir())) or "(empty)") if d.exists() else f"  {d}  ->  (folder does not exist)")
+    lines.append("Run analyze_wq_stations.py first, or add the folder that holds station_summary.csv to ANALYSIS_DIRS.")
+    sys.exit("\n".join(lines))
+OUT_DIR = ANALYSIS_DIR / "maps"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
+print(f"Reading tables from {ANALYSIS_DIR}")
 PALETTE = ["#1f77b4", "#d62728", "#2ca02c", "#ff7f0e", "#9467bd", "#8c564b", "#17becf", "#e377c2"]
 
 
