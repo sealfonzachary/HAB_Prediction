@@ -1,0 +1,78 @@
+Rows: 11,061,668   Stations: 1,478   Parameters: 95
+Years: 2000 - 2025
+Chlorophyll parameter names matched by 'chl': ['CHLA']
+Stations with any chl-a: 1,020
+Candidate stations (>= 15 years with >= 6 chl-a samples): 233
+
+Chl-a value distribution (use to choose a bloom threshold):
+  CHLA [UG/L]: n=186,509  median=7.40  75%=14.20  90%=27.21  95%=40.74  99%=83.84  max=1340.3
+
+Station-name patterns:
+                                                            stations  with_chla  candidates                                                         examples      top_programs
+name_pattern                                                                                                                                                                  
+PREFIX.site (dotted)                                             473        169           0            NWA.BRCR1, NWA.MAHO5, NWA.DENA4, NWA.MANA5, NWA.TYCR1       TWQM; NTWQM
+letters + digits (river/program code + number)                   435        355          74                      MAT0016, MAT0078, PIS0033, WXT0001, DER0015  SWM; NTWQM; TWQM
+X + 2 letters + 4 digits (e.g. XDA0338)                          310        300           9                      XGG8251, XFB1986, XJG7035, XHF0460, XBF7904         SWM; TWQM
+Bay Program tributary/segment code (TF/RET/LE/WE/WT/ET/EE)       103        103         102                               LE1.2, LE2.2, TF2.4, RET2.4, LE1.3       TWQM; NTWQM
+digit + river code + river mile (e.g. 2-JMS279.41)                60         16           1  2-JMS113.20, 1APOH002.32, 1ADOU000.60, 1AAUA003.71, 1ANEA000.57       NTWQM; TWQM
+CB mainstem (CBn.n)                                               42         41          41                              CB3.3C, CB5.2, CB2.2, CB4.3C, CB4.4              TWQM
+other                                                             32         32           6                                     SBE2, SBE5, EBE1, WBE1, ELI2       TWQM; NTWQM
+8-digit number                                                    23          4           0                 01578310, 01594440, 01491000, 01646580, 01493112             NTWQM
+
+Top 25 candidate stations:
+station                                               name_pattern program  chla_good_years chla_first chla_last  chla_rows latitude longitude
+ CB3.3C                                        CB mainstem (CBn.n)    TWQM               26       2000      2025       1932 38.99596 -76.35967
+  CB5.2                                        CB mainstem (CBn.n)    TWQM               26       2000      2025       1919 38.13705 -76.22787
+  LE1.2 Bay Program tributary/segment code (TF/RET/LE/WE/WT/ET/EE)    TWQM               26       2000      2025       1895 38.37887 -76.51132
+  CB2.2                                        CB mainstem (CBn.n)    TWQM               26       2000      2025       1882 39.34873 -76.17579
+  LE2.2 Bay Program tributary/segment code (TF/RET/LE/WE/WT/ET/EE)    TWQM               26       2000      2025       1683  38.1576   -76.598
+ CB4.3C                                        CB mainstem (CBn.n)    TWQM               26       2000      2025       1656 38.55505 -76.42794
+  CB4.4                                        CB mainstem (CBn.n)    TWQM               26       2000      2025       1655 38.41457 -76.34565
+ CB5.1W                                        CB mainstem (CBn.n)    TWQM               26       2000      2025       1615 38.32522 -76.37574
+  TF2.4 Bay Program tributary/segment code (TF/RET/LE/WE/WT/ET/EE)    TWQM               26       2000      2025       1559  38.5301  -77.2654
+ RET2.4 Bay Program tributary/segment code (TF/RET/LE/WE/WT/ET/EE)    TWQM               26       2000      2025       1551  38.3626 -76.99063
+  LE1.3 Bay Program tributary/segment code (TF/RET/LE/WE/WT/ET/EE)    TWQM               26       2000      2025       1541  38.3398  -76.4849
+  LE1.1 Bay Program tributary/segment code (TF/RET/LE/WE/WT/ET/EE)    TWQM               26       2000      2025       1536 38.42535 -76.60176
+  CB5.1                                        CB mainstem (CBn.n)    TWQM               26       2000      2025       1534  38.3187 -76.29215
+ CB4.1C                                        CB mainstem (CBn.n)    TWQM               26       2000      2025       1531 38.82593 -76.39945
+ CB4.2C                                        CB mainstem (CBn.n)    TWQM               26       2000      2025       1531 38.64618 -76.42127
+  LE1.4 Bay Program tributary/segment code (TF/RET/LE/WE/WT/ET/EE)    TWQM               26       2000      2025       1530   38.312 -76.42151
+  CB3.2                                        CB mainstem (CBn.n)    TWQM               26       2000      2025       1527 39.16369 -76.30631
+ RET1.1 Bay Program tributary/segment code (TF/RET/LE/WE/WT/ET/EE)    TWQM               26       2000      2025       1512  38.4909 -76.66429
+  CB3.1                                        CB mainstem (CBn.n)    TWQM               26       2000      2025       1506  39.2495  -76.2405
+  LE2.3 Bay Program tributary/segment code (TF/RET/LE/WE/WT/ET/EE)    TWQM               26       2000      2025       1470  38.0215  -76.3477
+  WT5.1 Bay Program tributary/segment code (TF/RET/LE/WE/WT/ET/EE)    TWQM               26       2000      2025       1458 39.21309 -76.52254
+  EE1.1 Bay Program tributary/segment code (TF/RET/LE/WE/WT/ET/EE)    TWQM               26       2000      2025       1419    38.88  -76.2515
+  ET5.2 Bay Program tributary/segment code (TF/RET/LE/WE/WT/ET/EE)    TWQM               26       2000      2025       1416  38.5807  -76.0587
+  CB5.3                                        CB mainstem (CBn.n)    TWQM               26       2000      2025       1386 37.91011 -76.17137
+  ET4.2 Bay Program tributary/segment code (TF/RET/LE/WE/WT/ET/EE)    TWQM               26       2000      2025       1386 38.99233  -76.2151
+
+Coverage by year:
+        rows  stations  chla_stations  chla_rows
+year                                            
+2000  313427       283            236       7279
+2001  351652       304            250       7716
+2002  347217       297            242       7249
+2003  409552       404            317       7985
+2004  440376       446            311       8013
+2005  475872       469            333       7970
+2006  518469       532            390       8616
+2007  551411       530            414       8680
+2008  531190       530            413       8417
+2009  446430       450            386       8036
+2010  376551       401            327       6621
+2011  406581       447            333       7143
+2012  438762       463            340       7350
+2013  426945       467            341       6876
+2014  395770       449            341       6695
+2015  400258       439            332       6958
+2016  399494       426            320       6934
+2017  388688       456            306       6144
+2018  401205       505            337       6489
+2019  457455       646            353       7419
+2020  328164       588            312       4611
+2021  501351       683            355       7144
+2022  465562       682            346       6652
+2023  476283       750            407       7493
+2024  415396       672            373       7023
+2025  397607       706            404       6903
