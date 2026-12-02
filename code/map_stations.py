@@ -1,72 +1,86 @@
 import pandas as pd
 import matplotlib.pyplot as plt
+import cartopy.crs as ccrs
+import cartopy.feature as cfeature
 
-# =====================================================
-# SETTINGS
-# =====================================================
 
 MIN_YEARS = 10
-
 
 inventory = pd.read_csv(
     "/glade/derecho/scratch/zacharys/HAB_Prediction/data/station_inventory.csv"
 )
 
-# =====================================================
-# FILTER
-# =====================================================
-
+# only stations with significant coverage
 stations = inventory[
-    (inventory["years_present"] >= MIN_YEARS)
+    inventory["years_present"] >= MIN_YEARS
 ].copy()
 
-print(
-    f"{len(stations)} significant stations"
+fig = plt.figure(figsize=(10, 14))
+
+ax = plt.axes(
+    projection=ccrs.PlateCarree()
 )
 
-# =====================================================
-# PLOT
-# =====================================================
-
-fig, ax = plt.subplots(
-    figsize=(12, 12)
+ax.set_extent(
+    [-77.8, -75.2, 36.7, 39.9]
 )
 
-# smaller dots
+ax.add_feature(
+    cfeature.OCEAN,
+    facecolor="#cfe8ff"
+)
+
+ax.add_feature(
+    cfeature.LAND,
+    facecolor="#f6f3ea"
+)
+
+ax.add_feature(
+    cfeature.RIVERS,
+    edgecolor="steelblue"
+)
+
+ax.add_feature(
+    cfeature.COASTLINE,
+    linewidth=0.7
+)
+
+ax.add_feature(
+    cfeature.STATES,
+    linewidth=0.3
+)
+
+
 ax.scatter(
     stations["longitude"],
     stations["latitude"],
-    s=4,
-    color="navy",
-    alpha=0.8
+    s=4,                    # smaller dots
+    color="darkblue",
+    transform=ccrs.PlateCarree(),
+    zorder=5
 )
 
-# larger labels
+
 for row in stations.itertuples():
 
     ax.text(
         row.longitude,
         row.latitude,
         row.station,
-        fontsize=7
+        fontsize=7,          # larger labels
+        transform=ccrs.PlateCarree()
     )
 
+
 ax.set_title(
-    f"Chesapeake Bay Stations with Significant Chl-a Data\n"
-    f"(>= {MIN_YEARS} years observations)",
+    f"Chesapeake Bay Stations with ≥ {MIN_YEARS} Years of Data",
     fontsize=14
 )
 
-ax.set_xlabel("Longitude")
-ax.set_ylabel("Latitude")
-
-ax.grid(alpha=0.3)
-
-plt.tight_layout()
-
 plt.savefig(
-    "/glade/u/home/zacharys/HAB_Prediction/data/analysis/maps/significant_chla_stations.png",
-    dpi=300
+    "chesapeake_stations.png",
+    dpi=300,
+    bbox_inches="tight"
 )
 
 plt.show()
