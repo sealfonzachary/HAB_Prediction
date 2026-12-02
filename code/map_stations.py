@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 # SETTINGS
 # =====================================================
 
-MIN_YEARS = 20
+MIN_YEARS = 10
 
 
 inventory = pd.read_csv(
