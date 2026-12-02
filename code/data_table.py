@@ -1,115 +1,168 @@
 from pathlib import Path
 import pandas as pd
-import re
 
-DATA_ROOT = Path(
-    "/glade/derecho/scratch/zacharys/HAB_Prediction/data"
+# =====================================================
+# CONFIG
+# =====================================================
+
+STATIONS_ROOT = Path(
+    "/glade/derecho/scratch/zacharys/HAB_Prediction/data/stations/tidal"
 )
 
-OUTFILE = DATA_ROOT / "dataset_inventory.csv"
+METADATA_FILE = Path(
+    "/glade/derecho/scratch/zacharys/HAB_Prediction/data/stations/tidal_stations.csv"
+)
 
-YEAR_PATTERN = re.compile(r"(19|20)\d{2}")
+OUTFILE = Path(
+    "/glade/derecho/scratch/zacharys/HAB_Prediction/data/station_inventory.csv"
+)
 
-def folder_size_gb(files):
-    total = 0
+TARGET_YEARS = set(range(2000, 2026))
 
-    for f in files:
+# =====================================================
+# LOAD METADATA
+# =====================================================
+
+meta = pd.read_csv(METADATA_FILE)
+
+meta = meta.rename(
+    columns={
+        "station": "station_id"
+    }
+)
+
+meta = meta.set_index("station_id")
+
+# =====================================================
+# INVENTORY
+# =====================================================
+
+inventory = []
+
+for station_dir in sorted(STATIONS_ROOT.iterdir()):
+
+    if not station_dir.is_dir():
+        continue
+
+    station = station_dir.name
+
+    csv_files = sorted(
+        station_dir.glob("*.csv")
+    )
+
+    years = []
+    variables = set()
+    total_obs = 0
+
+    for csv_file in csv_files:
+
         try:
-            total += f.stat().st_size
+
+            year = int(
+                csv_file.stem.split("_")[-1]
+            )
+
+            years.append(year)
+
         except:
             pass
 
-    return round(total / 1024**3, 3)
+        try:
 
-records = []
-
-for dataset_dir in sorted(DATA_ROOT.iterdir()):
-
-    if not dataset_dir.is_dir():
-        continue
-
-    files = [
-        f
-        for f in dataset_dir.rglob("*")
-        if f.is_file()
-    ]
-
-    if len(files) == 0:
-        continue
-
-    years = []
-
-    for f in files:
-
-        matches = YEAR_PATTERN.findall(
-            f.name
-        )
-
-        years.extend(
-            int(
-                re.search(
-                    r"(19|20)\d{2}",
-                    f.name
-                ).group()
+            df = pd.read_csv(
+                csv_file,
+                low_memory=False
             )
-            for _ in matches
-            if re.search(
-                r"(19|20)\d{2}",
-                f.name
-            )
-        )
 
-    extensions = sorted(
-        set(
-            f.suffix.lower()
-            for f in files
-            if f.suffix
-        )
+            total_obs += len(df)
+
+            if "Parameter" in df.columns:
+
+                variables.update(
+                    df["Parameter"]
+                    .dropna()
+                    .astype(str)
+                    .unique()
+                )
+
+        except Exception:
+            pass
+
+    years = sorted(set(years))
+
+    missing_years = sorted(
+        TARGET_YEARS - set(years)
     )
 
-    start_year = min(years) if years else None
-    end_year = max(years) if years else None
+    # metadata
+    if station in meta.index:
 
-    notes = []
+        lat = meta.loc[
+            station,
+            "latitude"
+        ]
 
-    if len(files) < 5:
-        notes.append("small_dataset")
+        lon = meta.loc[
+            station,
+            "longitude"
+        ]
 
-    if start_year is not None and end_year is not None:
+        segment = meta.loc[
+            station,
+            "cbSeg2003Description"
+        ]
 
-        expected_years = (
-            end_year - start_year + 1
-        )
+    else:
 
-        if len(set(years)) < expected_years:
-            notes.append(
-                "possible_missing_years"
-            )
+        lat = None
+        lon = None
+        segment = None
 
-    records.append(
+    inventory.append(
         {
-            "dataset": dataset_dir.name,
-            "path": str(dataset_dir),
-            "file_count": len(files),
-            "size_GB": folder_size_gb(files),
-            "start_year": start_year,
-            "end_year": end_year,
-            "years_found": (
-                len(set(years))
-                if years else 0
-            ),
-            "extensions": ",".join(
-                extensions
-            ),
-            "sample_file": files[0].name,
-            "notes": ";".join(notes)
+            "station": station,
+            "latitude": lat,
+            "longitude": lon,
+            "segment": segment,
+            "start_year":
+                min(years)
+                if years else None,
+            "end_year":
+                max(years)
+                if years else None,
+            "years_present":
+                len(years),
+            "years_missing":
+                len(missing_years),
+            "missing_year_list":
+                ";".join(
+                    map(str,
+                        missing_years)
+                ),
+            "observation_count":
+                total_obs,
+            "n_variables":
+                len(variables),
+            "variables":
+                ";".join(
+                    sorted(variables)
+                )
         }
     )
 
-inventory = pd.DataFrame(records)
+# =====================================================
+# OUTPUT
+# =====================================================
+
+inventory = pd.DataFrame(
+    inventory
+)
 
 inventory = inventory.sort_values(
-    "size_GB",
+    [
+        "years_present",
+        "observation_count"
+    ],
     ascending=False
 )
 
@@ -118,9 +171,28 @@ inventory.to_csv(
     index=False
 )
 
-print(inventory)
+print()
+
+print(
+    f"Stations: {len(inventory)}"
+)
 
 print()
+
 print(
-    f"Saved inventory to:\n{OUTFILE}"
+    inventory[
+        [
+            "station",
+            "years_present",
+            "observation_count",
+            "n_variables"
+        ]
+    ]
+    .head(20)
+)
+
+print()
+
+print(
+    f"Saved:\n{OUTFILE}"
 )
