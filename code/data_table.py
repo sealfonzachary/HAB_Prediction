@@ -6,7 +6,7 @@ import pandas as pd
 # =====================================================
 
 STATIONS_ROOT = Path(
-    "/glade/derecho/scratch/zacharys/HAB_Prediction/data/stations/tidal"
+    "/glade/derecho/scratch/zacharys/HAB_Prediction/data/wq_by_station"
 )
 
 METADATA_FILE = Path(
