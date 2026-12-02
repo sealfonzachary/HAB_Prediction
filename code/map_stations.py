@@ -4,7 +4,7 @@ import cartopy.crs as ccrs
 import cartopy.feature as cfeature
 
 
-MIN_YEARS = 20
+MIN_YEARS = 10
 
 inventory = pd.read_csv(
     "/glade/derecho/scratch/zacharys/HAB_Prediction/data/station_inventory.csv"
