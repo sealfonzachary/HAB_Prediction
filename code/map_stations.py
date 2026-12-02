@@ -324,3 +324,4 @@ plt.savefig(
 )
 
 plt.show()
+plot_salinity_map(stations)
