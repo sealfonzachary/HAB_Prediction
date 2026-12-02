@@ -1,0 +1,4 @@
+dataset,path,file_count,size_GB,start_year,end_year,years_found,extensions,sample_file,notes
+modis,/glade/derecho/scratch/zacharys/HAB_Prediction/data/modis,8563,111.589,2002,2025,24,".nc,.sh",AQUA_MODIS.20210109.L3m.DAY.CHL.chlor_a.4km.nc,
+stations,/glade/derecho/scratch/zacharys/HAB_Prediction/data/stations,4534,9.669,1900,2089,29,".csv,.json",water_quality_2000_2025.csv,possible_missing_years
+wq_by_station,/glade/derecho/scratch/zacharys/HAB_Prediction/data/wq_by_station,13025,1.429,1950,2099,35,.csv,CHE027.57_2012.csv,possible_missing_years
