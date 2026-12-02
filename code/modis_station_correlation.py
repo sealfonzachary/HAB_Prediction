@@ -66,13 +66,21 @@ for station in sorted(good_stations):
 
             df = pd.read_csv(
                 csv_file,
-                usecols=[
-                    "sampledate",
-                    "parameter",
-                    "measureValue"
-                ],
                 low_memory=False
             )
+
+            df.columns = [
+                c.lower()
+                for c in df.columns
+            ]
+
+            df = df[
+                [
+                    "sampledate",
+                    "parameter",
+                    "measurevalue"
+                ]
+            ]
 
             df["parameter"] = (
                 df["parameter"]
@@ -98,21 +106,6 @@ for station in sorted(good_stations):
 # =====================================================
 # COMBINE
 # =====================================================
-print("Stations examined:", len(good_stations))
-print("Dataframes loaded:", len(records))
-
-# inspect one file
-test_station = next(iter(good_stations))
-print("Example station:", test_station)
-
-from pathlib import Path
-
-station_dir = WQ_ROOT / test_station
-
-for f in station_dir.glob("*.csv"):
-    tmp = pd.read_csv(f, nrows=5)
-    print(tmp.columns.tolist())
-    break
 
 df = pd.concat(
     records,
@@ -129,7 +122,7 @@ df["sampledate"] = pd.to_datetime(
 )
 
 df["measureValue"] = pd.to_numeric(
-    df["measureValue"],
+    df["measurevalue"],
     errors="coerce"
 )
 
