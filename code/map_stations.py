@@ -65,7 +65,7 @@ ax.grid(alpha=0.3)
 plt.tight_layout()
 
 plt.savefig(
-    "/glade/derecho/scratch/zacharys/HAB_Prediction/data/analysis/maps/significant_chla_stations.png",
+    "/glade/u/home/zacharys/HAB_Prediction/data/analysis/maps/significant_chla_stations.png",
     dpi=300
 )
 
