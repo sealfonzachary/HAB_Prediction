@@ -7,7 +7,7 @@ import cartopy.feature as cfeature
 MIN_YEARS = 10
 
 inventory = pd.read_csv(
-    "/glade/derecho/scratch/zacharys/HAB_Prediction/data/station_inventory.csv"
+    "/glade/u/home/zacharys/HAB_Prediction/data/analysis/station_inventory.csv"
 )
 
 # only stations with significant coverage
