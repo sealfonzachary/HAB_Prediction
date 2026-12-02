@@ -76,10 +76,10 @@ for station_dir in sorted(STATIONS_ROOT.iterdir()):
 
             total_obs += len(df)
 
-            if "Parameter" in df.columns:
+            if "parameter" in df.columns:
 
                 variables.update(
-                    df["Parameter"]
+                    df["parameter"]
                     .dropna()
                     .astype(str)
                     .unique()
