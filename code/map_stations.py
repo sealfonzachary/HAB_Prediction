@@ -15,42 +15,18 @@ import matplotlib.pyplot as plt
 import cartopy.crs as ccrs
 import cartopy.feature as cfeature
 
+
 def plot_salinity_map(
     stations,
     wq_root="/glade/derecho/scratch/zacharys/HAB_Prediction/data/wq_by_station",
-    outfile="/glade/u/home/zacharys/HAB_Prediction/data/analysis/maps/salinity_regimes.png",
+    outfile="/glade/u/home/zacharys/HAB_Prediction/data/analysis/maps/salinity_regimes.png"
 ):
-    """
-    Plot Chesapeake Bay stations colored by salinity regime.
 
-    Uses all available station salinity observations to compute
-    mean salinity at each station, interpolates a salinity surface,
-    and draws regime boundaries:
-
-        Tidal Fresh : < 0.5 ppt
-        Oligohaline : 0.5-5 ppt
-        Mesohaline  : 5-18 ppt
-        Polyhaline  : >18 ppt
-    """
-
-    from pathlib import Path
-
-    import cartopy.crs as ccrs
-    import cartopy.feature as cfeature
-    import matplotlib.pyplot as plt
-    import numpy as np
-    import pandas as pd
-    from scipy.interpolate import griddata
-
-    print("Computing station salinity climatologies...")
+    print("Computing mean salinity...")
 
     wq_root = Path(wq_root)
 
     mean_salinity = {}
-
-    # --------------------------------------------------
-    # Compute mean salinity at each station
-    # --------------------------------------------------
 
     for station in stations["station"]:
 
@@ -59,16 +35,16 @@ def plot_salinity_map(
         if not station_dir.exists():
             continue
 
-        salinity = []
+        values = []
 
-        for csv_file in station_dir.glob("*.csv"):
+        for csv in station_dir.glob("*.csv"):
 
             try:
 
                 df = pd.read_csv(
-                    csv_file,
+                    csv,
                     usecols=["parameter", "measureValue"],
-                    low_memory=False,
+                    low_memory=False
                 )
 
                 df["parameter"] = (
@@ -77,28 +53,27 @@ def plot_salinity_map(
                     .str.upper()
                 )
 
-                vals = df.loc[
-                    df["parameter"] == "SALINITY",
-                    "measureValue",
+                sal = df[
+                    df["parameter"] == "SALINITY"
                 ]
 
-                vals = pd.to_numeric(
-                    vals,
-                    errors="coerce",
-                )
+                if len(sal):
 
-                salinity.extend(
-                    vals.dropna().tolist()
-                )
+                    values.extend(
+                        pd.to_numeric(
+                            sal["measureValue"],
+                            errors="coerce"
+                        )
+                        .dropna()
+                        .tolist()
+                    )
 
             except Exception:
                 pass
 
-        if len(salinity):
+        if len(values):
 
-            mean_salinity[station] = np.mean(
-                salinity
-            )
+            mean_salinity[station] = sum(values) / len(values)
 
     stations = stations.copy()
 
@@ -107,27 +82,18 @@ def plot_salinity_map(
         .map(mean_salinity)
     )
 
-    stations = stations.dropna(
-        subset=["mean_salinity"]
-    )
+    def classify(s):
 
-    print(
-        f"{len(stations)} stations with salinity data"
-    )
+        if pd.isna(s):
+            return "Unknown"
 
-    # --------------------------------------------------
-    # Salinity classification
-    # --------------------------------------------------
-
-    def classify(x):
-
-        if x < 0.5:
+        elif s < 0.5:
             return "Tidal Fresh"
 
-        elif x < 5:
+        elif s < 5:
             return "Oligohaline"
 
-        elif x < 18:
+        elif s < 18:
             return "Mesohaline"
 
         else:
@@ -138,65 +104,15 @@ def plot_salinity_map(
         .apply(classify)
     )
 
-    # Strongly separated colors
-
     colors = {
-        "Tidal Fresh": "#cfe8ff",
-        "Oligohaline": "#41b6c4",
-        "Mesohaline": "#225ea8",
-        "Polyhaline": "#081d58",
+        "Tidal Fresh": "#deebf7",
+        "Oligohaline": "#9ecae1",
+        "Mesohaline": "#3182bd",
+        "Polyhaline": "#08519c",
+        "Unknown": "#999999"
     }
 
-    # --------------------------------------------------
-    # Interpolation grid
-    # --------------------------------------------------
-
-    x = stations["longitude"].values
-    y = stations["latitude"].values
-    z = stations["mean_salinity"].values
-
-    gx = np.linspace(
-        x.min(),
-        x.max(),
-        300,
-    )
-
-    gy = np.linspace(
-        y.min(),
-        y.max(),
-        300,
-    )
-
-    GX, GY = np.meshgrid(
-        gx,
-        gy,
-    )
-
-    GZ = griddata(
-        (x, y),
-        z,
-        (GX, GY),
-        method="linear",
-    )
-
-    # nearest fills some holes
-
-    GZ2 = griddata(
-        (x, y),
-        z,
-        (GX, GY),
-        method="nearest",
-    )
-
-    GZ[np.isnan(GZ)] = GZ2[np.isnan(GZ)]
-
-    # --------------------------------------------------
-    # Figure
-    # --------------------------------------------------
-
-    fig = plt.figure(
-        figsize=(10, 14)
-    )
+    fig = plt.figure(figsize=(10,14))
 
     ax = plt.axes(
         projection=ccrs.PlateCarree()
@@ -208,7 +124,7 @@ def plot_salinity_map(
 
     ax.add_feature(
         cfeature.OCEAN,
-        facecolor="#d7eefc"
+        facecolor="#cfe8ff"
     )
 
     ax.add_feature(
@@ -218,136 +134,95 @@ def plot_salinity_map(
 
     ax.add_feature(
         cfeature.RIVERS,
-        edgecolor="steelblue",
-        linewidth=0.5,
+        edgecolor="steelblue"
     )
 
     ax.add_feature(
         cfeature.COASTLINE,
-        linewidth=0.7,
+        linewidth=0.7
     )
 
     ax.add_feature(
         cfeature.STATES,
-        linewidth=0.3,
+        linewidth=0.3
     )
 
-    # --------------------------------------------------
-    # Filled salinity zones
-    # --------------------------------------------------
+    # ------------------------------------------------
+    # Salinity regime stations
+    # ------------------------------------------------
 
-    filled = ax.contourf(
-        GX,
-        GY,
-        GZ,
-        levels=[
-            0,
-            0.5,
-            5,
-            18,
-            35,
-        ],
-        colors=[
-            colors["Tidal Fresh"],
-            colors["Oligohaline"],
-            colors["Mesohaline"],
-            colors["Polyhaline"],
-        ],
-        alpha=0.30,
-        transform=ccrs.PlateCarree(),
-        zorder=1,
-    )
-
-    # --------------------------------------------------
-    # Regime boundaries
-    # --------------------------------------------------
-
-    contours = ax.contour(
-        GX,
-        GY,
-        GZ,
-        levels=[
-            0.5,
-            5,
-            18,
-        ],
-        colors="black",
-        linewidths=1.5,
-        transform=ccrs.PlateCarree(),
-        zorder=2,
-    )
-
-    ax.clabel(
-        contours,
-        fmt={
-            0.5: "Fresh",
-            5: "Oligo",
-            18: "Meso",
-        },
-        fontsize=9,
-    )
-
-    # --------------------------------------------------
-    # Stations
-    # --------------------------------------------------
-
-    for regime in colors:
+    for regime, color in colors.items():
 
         subset = stations[
             stations["regime"] == regime
         ]
 
+        if len(subset) == 0:
+            continue
+
         ax.scatter(
             subset["longitude"],
             subset["latitude"],
-            s=45,              # larger dots
-            color=colors[regime],
+            s=8,
+            color=color,
             edgecolors="black",
-            linewidth=0.35,
+            linewidth=0.2,
             transform=ccrs.PlateCarree(),
             label=f"{regime} (n={len(subset)})",
-            zorder=5,
+            zorder=5
         )
 
-    # Label only CB stations to avoid clutter
+    ax.text(
+        -77.65,
+        39.15,
+        "Tidal Fresh",
+        fontsize=9,
+        transform=ccrs.PlateCarree()
+    )
 
-    labels = stations[
-        stations["station"]
-        .str.startswith("CB")
-    ]
+    ax.text(
+        -77.65,
+        38.35,
+        "Oligohaline",
+        fontsize=9,
+        transform=ccrs.PlateCarree()
+    )
 
-    for row in labels.itertuples():
+    ax.text(
+        -77.65,
+        37.55,
+        "Mesohaline",
+        fontsize=9,
+        transform=ccrs.PlateCarree()
+    )
 
-        ax.text(
-            row.longitude + 0.02,
-            row.latitude + 0.01,
-            row.station,
-            fontsize=8,
-            transform=ccrs.PlateCarree(),
-            zorder=10,
-        )
+    ax.text(
+        -77.65,
+        36.90,
+        "Polyhaline",
+        fontsize=9,
+        transform=ccrs.PlateCarree()
+    )
 
     ax.legend(
         title="Salinity Regime",
-        loc="lower left",
-        fontsize=9,
+        loc="lower left"
     )
 
     ax.set_title(
-        "Chesapeake Bay Salinity Regimes\n"
-        "Derived from Mean Station Salinity",
-        fontsize=15,
+        "Chesapeake Bay Water Quality Stations\nColored by Mean Salinity Regime",
+        fontsize=14
     )
 
     plt.savefig(
         outfile,
         dpi=300,
-        bbox_inches="tight",
+        bbox_inches="tight"
     )
 
     plt.close()
 
-    print(f"Saved: {outfile}")
+    print(f"Saved {outfile}")
 # only stations with significant coverage
 stations = inventory[
     inventory["years_present"] >= MIN_YEARS
@@ -447,5 +322,5 @@ plt.savefig(
     dpi=300,
     bbox_inches="tight"
 )
-plot_salinity_map(stations)
+
 plt.show()
