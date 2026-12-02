@@ -14,7 +14,7 @@ modis_dir = ROOT
 
 modis_dates = []
 
-for f in modis_dir.glob("AQUA_MODIS.*.nc"):
+for f in modis_dir.glob("/modis/AQUA_MODIS.*.nc"):
 
     m = re.search(r"AQUA_MODIS\.(\d{8})", f.name)
 
