@@ -2,23 +2,37 @@ from pathlib import Path
 import pandas as pd
 import re
 
+# ============================================================
+# CONFIG
+# ============================================================
+
 ROOT = Path(
     "/glade/derecho/scratch/zacharys/HAB_Prediction/data"
 )
 
-# =====================================================
-# MODIS TEMPORAL COVERAGE
-# =====================================================
+STATION_ROOT = ROOT / "stations" / "tidal"
 
-modis_dir = ROOT
+TARGET_YEARS = set(range(2000, 2026))
+
+# ============================================================
+# MODIS COVERAGE
+# ============================================================
+
+print("\n" + "=" * 60)
+print("MODIS COVERAGE")
+print("=" * 60)
 
 modis_dates = []
 
-for f in (modis_dir / "modis").glob("AQUA_MODIS*.nc"):
+for f in ROOT.rglob("AQUA_MODIS*.nc"):
 
-    m = re.search(r"AQUA_MODIS\.(\d{8})", f.name)
+    m = re.search(
+        r"AQUA_MODIS\.(\d{8})",
+        f.name
+    )
 
     if m:
+
         modis_dates.append(
             pd.to_datetime(
                 m.group(1),
@@ -28,48 +42,96 @@ for f in (modis_dir / "modis").glob("AQUA_MODIS*.nc"):
 
 modis_dates = sorted(modis_dates)
 
-print("\nMODIS")
+if len(modis_dates) == 0:
 
-print("Files:", len(modis_dates))
+    print("No MODIS files found")
 
-print("Start:", min(modis_dates))
-print("End  :", max(modis_dates))
+else:
 
-full_range = pd.date_range(
-    min(modis_dates),
-    max(modis_dates),
-    freq="D"
-)
+    print("Files:", len(modis_dates))
+    print("Start:", min(modis_dates))
+    print("End  :", max(modis_dates))
 
-missing_modis = sorted(
-    set(full_range) - set(modis_dates)
-)
+    full_range = pd.date_range(
+        min(modis_dates),
+        max(modis_dates),
+        freq="D"
+    )
 
-print(
-    "Missing MODIS days:",
-    len(missing_modis)
-)
+    missing_modis = sorted(
+        set(full_range) - set(modis_dates)
+    )
 
-# =====================================================
-# STATION YEAR COVERAGE
-# =====================================================
+    print(
+        "Missing MODIS days:",
+        len(missing_modis)
+    )
 
-tidal_dir = ROOT / "stations" / "tidal"
+    pd.DataFrame(
+        {
+            "missing_date": [
+                d.strftime("%Y-%m-%d")
+                for d in missing_modis
+            ]
+        }
+    ).to_csv(
+        ROOT / "missing_modis_dates.csv",
+        index=False
+    )
+
+# ============================================================
+# STATION COVERAGE
+# ============================================================
+
+print("\n" + "=" * 60)
+print("STATION COVERAGE")
+print("=" * 60)
 
 records = []
+empty_folders = []
 
-TARGET_YEARS = set(
-    range(2000, 2026)
+station_dirs = sorted(
+    [
+        d
+        for d in STATION_ROOT.iterdir()
+        if d.is_dir()
+    ]
 )
 
-for station_dir in tidal_dir.iterdir():
+for station_dir in station_dirs:
 
-    if not station_dir.is_dir():
+    station = station_dir.name
+
+    csvs = list(
+        station_dir.glob("*.csv")
+    )
+
+    if len(csvs) == 0:
+
+        empty_folders.append(station)
+
+        records.append(
+            {
+                "station": station,
+                "start_year": None,
+                "end_year": None,
+                "nyears": 0,
+                "missing_years":
+                    ",".join(
+                        map(str,
+                            sorted(
+                                TARGET_YEARS
+                            )
+                        )
+                    )
+            }
+        )
+
         continue
 
     years = []
 
-    for csv in station_dir.glob("*.csv"):
+    for csv in csvs:
 
         m = re.search(
             r"_(\d{4})\.csv$",
@@ -77,23 +139,29 @@ for station_dir in tidal_dir.iterdir():
         )
 
         if m:
+
             years.append(
-                int(m.group(1))
+                int(
+                    m.group(1)
+                )
             )
 
-    years = sorted(set(years))
+    years = sorted(
+        set(years)
+    )
 
     missing = sorted(
-        TARGET_YEARS - set(years)
+        TARGET_YEARS
+        - set(years)
     )
 
     records.append(
         {
-            "station": station_dir.name,
+            "station": station,
             "start_year":
-                min(years) if years else None,
+                min(years),
             "end_year":
-                max(years) if years else None,
+                max(years),
             "nyears":
                 len(years),
             "missing_years":
@@ -106,93 +174,187 @@ for station_dir in tidal_dir.iterdir():
 coverage = pd.DataFrame(records)
 
 coverage.to_csv(
-    "station_temporal_gaps.csv",
+    ROOT / "station_temporal_gaps.csv",
     index=False
 )
 
-print("\nSTATIONS")
-
 print(
-    "Total stations:",
-    len(coverage)
+    "Station folders:",
+    len(station_dirs)
 )
 
 print(
-    "Complete stations:",
+    "Empty folders:",
+    len(empty_folders)
+)
+
+print(
+    "Stations with observations:",
+    len(station_dirs)
+    - len(empty_folders)
+)
+
+print(
+    "Complete stations (26 yrs):",
     (coverage["nyears"] == 26).sum()
 )
 
 print(
-    "Stations missing years:",
+    "Incomplete stations:",
     (coverage["nyears"] < 26).sum()
 )
 
-# =====================================================
-# METADATA COVERAGE
-# =====================================================
+# ============================================================
+# METADATA
+# ============================================================
 
-stations = pd.read_csv(
+print("\n" + "=" * 60)
+print("METADATA")
+print("=" * 60)
+
+meta = pd.read_csv(
     ROOT /
     "stations" /
     "tidal_stations.csv"
 )
 
-print("\nSPATIAL")
-
 print(
-    "Stations with coords:",
-    (
-        stations["latitude"].notna()
-        &
-        stations["longitude"].notna()
-    ).sum()
+    "Metadata stations:",
+    len(meta)
 )
 
 print(
     "Missing latitude:",
-    stations["latitude"]
-    .isna()
-    .sum()
+    meta["latitude"].isna().sum()
 )
 
 print(
     "Missing longitude:",
-    stations["longitude"]
-    .isna()
-    .sum()
+    meta["longitude"].isna().sum()
 )
 
-# =====================================================
-# VARIABLES
-# =====================================================
-
-sample_station = next(
-    d for d in tidal_dir.iterdir()
-    if d.is_dir()
+missing_station_dirs = sorted(
+    set(meta["station"])
+    - set(
+        coverage["station"]
+    )
 )
 
-sample_file = next(
-    sample_station.glob("*.csv")
+if len(missing_station_dirs):
+
+    pd.DataFrame(
+        {
+            "missing_station":
+            missing_station_dirs
+        }
+    ).to_csv(
+        ROOT /
+        "missing_station_folders.csv",
+        index=False
+    )
+
+print(
+    "Station folders missing:",
+    len(missing_station_dirs)
 )
 
-df = pd.read_csv(sample_file)
+# ============================================================
+# VARIABLE COVERAGE
+# ============================================================
 
-var_report = pd.DataFrame(
+print("\n" + "=" * 60)
+print("VARIABLE COVERAGE")
+print("=" * 60)
+
+sample_file = None
+
+for station_dir in station_dirs:
+
+    files = list(
+        station_dir.glob("*.csv")
+    )
+
+    if files:
+
+        sample_file = files[0]
+
+        break
+
+if sample_file is None:
+
+    print(
+        "No observation files found."
+    )
+
+else:
+
+    print(
+        "Sample file:",
+        sample_file
+    )
+
+    df = pd.read_csv(
+        sample_file
+    )
+
+    variable_report = pd.DataFrame(
+        {
+            "variable": df.columns,
+            "missing_fraction":
+            [
+                df[col]
+                .isna()
+                .mean()
+                for col in df.columns
+            ]
+        }
+    )
+
+    variable_report.to_csv(
+        ROOT /
+        "variable_coverage.csv",
+        index=False
+    )
+
+    print(variable_report)
+
+# ============================================================
+# SAVE EMPTY FOLDERS
+# ============================================================
+
+pd.DataFrame(
     {
-        "variable": df.columns,
-        "missing_fraction":
-        [
-            df[c].isna().mean()
-            for c in df.columns
-        ]
+        "station":
+        empty_folders
     }
-)
-
-var_report.to_csv(
-    "variable_coverage.csv",
+).to_csv(
+    ROOT /
+    "empty_station_folders.csv",
     index=False
 )
 
-print("\nVARIABLES")
+print("\nDone.")
 
-print(var_report)
+print(
+    "\nReports written:"
+)
+
+print(
+    "  missing_modis_dates.csv"
+)
+
+print(
+    "  station_temporal_gaps.csv"
+)
+
+print(
+    "  variable_coverage.csv"
+)
+
+print(
+    "  empty_station_folders.csv"
+)
+
+print(
+    "  missing_station_folders.csv"
+)
