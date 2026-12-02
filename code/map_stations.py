@@ -1,57 +1,71 @@
 import pandas as pd
 import matplotlib.pyplot as plt
 
-stations = pd.read_csv(
-    "/glade/derecho/scratch/zacharys/HAB_Prediction/data/stations/tidal_stations.csv"
+# =====================================================
+# SETTINGS
+# =====================================================
+
+MIN_YEARS = 20
+
+
+inventory = pd.read_csv(
+    "/glade/derecho/scratch/zacharys/HAB_Prediction/data/station_inventory.csv"
 )
 
-# Keep only stations with coordinates
-stations = stations.dropna(
-    subset=["latitude", "longitude"]
+# =====================================================
+# FILTER
+# =====================================================
+
+stations = inventory[
+    (inventory["years_present"] >= MIN_YEARS)
+].copy()
+
+print(
+    f"{len(stations)} significant stations"
 )
+
+# =====================================================
+# PLOT
+# =====================================================
 
 fig, ax = plt.subplots(
     figsize=(12, 12)
 )
 
+# smaller dots
 ax.scatter(
     stations["longitude"],
     stations["latitude"],
+    s=4,
     color="navy",
-    s=8,
     alpha=0.8
 )
 
+# larger labels
 for row in stations.itertuples():
 
     ax.text(
         row.longitude,
         row.latitude,
         row.station,
-        fontsize=6
+        fontsize=7
     )
 
 ax.set_title(
-    "Chesapeake Bay Water Quality Stations",
-    fontsize=16
-)
-
-ax.set_xlabel(
-    "Longitude",
+    f"Chesapeake Bay Stations with Significant Chl-a Data\n"
+    f"(>= {MIN_YEARS} years observations)",
     fontsize=14
 )
 
-ax.set_ylabel(
-    "Latitude",
-    fontsize=14
-)
+ax.set_xlabel("Longitude")
+ax.set_ylabel("Latitude")
 
 ax.grid(alpha=0.3)
 
 plt.tight_layout()
 
 plt.savefig(
-    "chesapeake_stations.png",
+    "/glade/derecho/scratch/zacharys/HAB_Prediction/data/analysis/maps/significant_chla_stations.png",
     dpi=300
 )
 
