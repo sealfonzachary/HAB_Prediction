@@ -78,7 +78,7 @@ ax.set_title(
 )
 
 plt.savefig(
-    "chesapeake_stations.png",
+    "/glade/u/home/zacharys/HAB_Prediction/data/analysis/maps/chesapeake_stations.png",
     dpi=300,
     bbox_inches="tight"
 )
