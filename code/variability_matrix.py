@@ -3,61 +3,62 @@ import pandas as pd
 import seaborn as sns
 import matplotlib.pyplot as plt
 
-ROOT = Path(
+# =====================================================
+# SETTINGS
+# =====================================================
+
+WQ_ROOT = Path(
     "/glade/derecho/scratch/zacharys/HAB_Prediction/data/wq_by_station"
 )
 
-TARGET_VARS = [
+INVENTORY = pd.read_csv(
+    "/glade/u/home/zacharys/HAB_Prediction/data/analysis/station_inventory.csv"
+)
+
+MIN_YEARS = 20
+
+VARIABLES = [
     "CHLA",
     "WTEMP",
     "SALINITY",
     "DO",
     "TN",
     "TP",
+    "SECCHI",
+    "TSS",
     "DIN",
     "NH4F",
     "NO3F",
     "PO4F",
-    "SECCHI",
-    "TSS",
-    "DOC",
-    "CDOM_440",
-    "PH"
 ]
-inventory = pd.read_csv(
-    "/glade/u/home/zacharys/HAB_Prediction/data/analysis/station_inventory.csv"
-)
 
-GOOD_STATIONS = set(
-    inventory.loc[
-        inventory["years_present"] >= 20,
-        "station"
+# =====================================================
+# STATIONS TO KEEP
+# =====================================================
+
+good_stations = set(
+    INVENTORY.loc[
+        INVENTORY["years_present"] >= MIN_YEARS,
+        "station",
     ]
 )
 
 print(
-    f"{len(GOOD_STATIONS)} stations with >=20 years of data"
+    f"{len(good_stations)} stations with >= {MIN_YEARS} years"
 )
+
 # =====================================================
-# BUILD MATRIX
+# LOAD DATA
 # =====================================================
 
-records = []
+all_data = []
 
-for station_dir in sorted(ROOT.iterdir()):
+for station in sorted(good_stations):
 
-    if not station_dir.is_dir():
+    station_dir = WQ_ROOT / station
+
+    if not station_dir.exists():
         continue
-
-    station = station_dir.name
-
-    if station not in GOOD_STATIONS:
-        continue
-
-    counts = {
-        var: 0
-        for var in TARGET_VARS
-    }
 
     for csv_file in station_dir.glob("*.csv"):
 
@@ -65,179 +66,202 @@ for station_dir in sorted(ROOT.iterdir()):
 
             df = pd.read_csv(
                 csv_file,
-                usecols=["parameter"],
                 low_memory=False
             )
 
+            df.columns = (
+                df.columns
+                .str.strip()
+                .str.lower()
+            )
+
+            needed = {
+                "sampledate",
+                "parameter",
+                "measurevalue",
+            }
+
+            if not needed.issubset(
+                set(df.columns)
+            ):
+                continue
+
+            df = df[
+                [
+                    "sampledate",
+                    "parameter",
+                    "measurevalue",
+                ]
+            ]
+
+            df["parameter"] = (
+                df["parameter"]
+                .astype(str)
+                .str.upper()
+            )
+
+            df = df[
+                df["parameter"]
+                .isin(VARIABLES)
+            ]
+
+            if len(df):
+                df["station"] = station
+                all_data.append(df)
+
         except Exception:
-            continue
-
-        params = (
-            df["parameter"]
-            .astype(str)
-            .str.upper()
-        )
-
-        vc = params.value_counts()
-
-        for var in TARGET_VARS:
-
-            if var in vc.index:
-                counts[var] += int(
-                    vc[var]
-                )
-
-    row = {
-        "station": station
-    }
-
-    for var in TARGET_VARS:
-
-        row[var] = int(
-            counts[var] > 0
-        )
-
-        row[f"{var}_count"] = (
-            counts[var]
-        )
-
-    row["n_variables"] = sum(
-        row[var]
-        for var in TARGET_VARS
-    )
-
-    records.append(row)
-
-matrix = pd.DataFrame(records)
+            pass
 
 # =====================================================
-# SAVE MATRIX
+# COMBINE
 # =====================================================
 
-matrix.to_csv(
-    "station_variable_matrix.csv",
-    index=False
+data = pd.concat(
+    all_data,
+    ignore_index=True
+)
+
+data["measurevalue"] = pd.to_numeric(
+    data["measurevalue"],
+    errors="coerce"
+)
+
+data["sampledate"] = pd.to_datetime(
+    data["sampledate"],
+    errors="coerce"
 )
 
 print(
-    f"Saved station_variable_matrix.csv"
+    f"{len(data):,} measurements loaded"
 )
 
 # =====================================================
-# AVAILABILITY SUMMARY
+# PIVOT TO WIDE FORMAT
 # =====================================================
 
-summary = []
-
-for var in TARGET_VARS:
-
-    summary.append(
-        {
-            "variable": var,
-            "stations_with_variable":
-                matrix[var].sum(),
-            "total_observations":
-                matrix[
-                    f"{var}_count"
-                ].sum()
-        }
+wide = (
+    data
+    .pivot_table(
+        index=[
+            "station",
+            "sampledate"
+        ],
+        columns="parameter",
+        values="measurevalue",
+        aggfunc="mean"
     )
-
-summary = pd.DataFrame(summary)
-
-summary = summary.sort_values(
-    "stations_with_variable",
-    ascending=False
-)
-
-summary.to_csv(
-    "variable_availability_summary.csv",
-    index=False
+    .reset_index()
 )
 
 print(
-    "\nVariable availability:"
+    f"{len(wide):,} station-date records"
 )
 
-print(summary)
+# =====================================================
+# CORRELATION MATRIX
+# =====================================================
 
-binary = matrix[
-    ["station"]
-    + TARGET_VARS
-].set_index("station")
+available = [
+    c
+    for c in VARIABLES
+    if c in wide.columns
+]
 
-co = binary.T.dot(binary)
-
-co.to_csv(
-    "variable_cooccurrence.csv"
+corr = (
+    wide[available]
+    .corr(
+        method="spearman"
+    )
 )
+
+corr.to_csv(
+    "correlation_matrix.csv"
+)
+
+# =====================================================
+# HEATMAP
+# =====================================================
 
 plt.figure(
-    figsize=(10, 14)
+    figsize=(10,8)
 )
 
 sns.heatmap(
-    binary,
-    cmap="viridis",
-    cbar=False
-)
-
-plt.title(
-    "Variable Availability by Station"
-)
-
-plt.tight_layout()
-
-plt.savefig(
-    "station_variable_heatmap.png",
-    dpi=300
-)
-
-plt.close()
-
-plt.figure(
-    figsize=(10, 8)
-)
-
-sns.heatmap(
-    co,
+    corr,
     annot=True,
-    fmt="d",
-    cmap="Blues"
+    cmap="RdBu_r",
+    center=0,
+    vmin=-1,
+    vmax=1
 )
 
 plt.title(
-    "Variable Co-occurrence Matrix"
+    "Chesapeake Bay Water Quality Correlation Matrix\n(Spearman)"
 )
 
 plt.tight_layout()
 
 plt.savefig(
-    "variable_cooccurrence_heatmap.png",
+    "correlation_heatmap.png",
     dpi=300
 )
 
 plt.close()
 
+# =====================================================
+# CHLA RELATIONSHIPS
+# =====================================================
 
-print("\n")
+if "CHLA" in corr.columns:
 
-print(
-    "Most common variable:"
+    chla = (
+        corr["CHLA"]
+        .drop("CHLA")
+        .sort_values(
+            ascending=False
+        )
+        .reset_index()
+    )
+
+    chla.columns = [
+        "variable",
+        "spearman_r"
+    ]
+
+    chla.to_csv(
+        "chla_correlations.csv",
+        index=False
+    )
+
+    print("\nCHLA correlations")
+
+    print(chla)
+
+# =====================================================
+# OBSERVATION COUNTS
+# =====================================================
+
+counts = pd.DataFrame(
+    {
+        "variable":
+            available,
+        "n_observations":
+            [
+                wide[v]
+                .notna()
+                .sum()
+                for v in available
+            ]
+    }
 )
 
-print(
-    summary.iloc[0]
+counts.to_csv(
+    "variable_observation_counts.csv",
+    index=False
 )
 
-print("\n")
-
-print(
-    "Least common variable:"
-)
-
-print(
-    summary.iloc[-1]
-)
-
-print("\nDone.")
+print("\nFiles written:")
+print("  correlation_matrix.csv")
+print("  correlation_heatmap.png")
+print("  chla_correlations.csv")
+print("  variable_observation_counts.csv")
