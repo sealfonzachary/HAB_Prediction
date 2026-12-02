@@ -14,7 +14,7 @@ METADATA_FILE = Path(
 )
 
 OUTFILE = Path(
-    "/glade/derecho/scratch/zacharys/HAB_Prediction/data/station_inventory.csv"
+    "/glade/u/home/zacharys/HAB_Prediction/data/analysis/station_inventory.csv"
 )
 
 TARGET_YEARS = set(range(2000, 2026))
