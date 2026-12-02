@@ -98,6 +98,21 @@ for station in sorted(good_stations):
 # =====================================================
 # COMBINE
 # =====================================================
+print("Stations examined:", len(good_stations))
+print("Dataframes loaded:", len(records))
+
+# inspect one file
+test_station = next(iter(good_stations))
+print("Example station:", test_station)
+
+from pathlib import Path
+
+station_dir = WQ_ROOT / test_station
+
+for f in station_dir.glob("*.csv"):
+    tmp = pd.read_csv(f, nrows=5)
+    print(tmp.columns.tolist())
+    break
 
 df = pd.concat(
     records,
