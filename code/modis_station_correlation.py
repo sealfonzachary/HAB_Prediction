@@ -121,7 +121,7 @@ df["sampledate"] = pd.to_datetime(
     errors="coerce"
 )
 
-df["measureValue"] = pd.to_numeric(
+df["measurevalue"] = pd.to_numeric(
     df["measurevalue"],
     errors="coerce"
 )
@@ -142,7 +142,7 @@ wide = (
             "month"
         ],
         columns="parameter",
-        values="measureValue",
+        values="measurevalue",
         aggfunc="mean"
     )
     .reset_index()
