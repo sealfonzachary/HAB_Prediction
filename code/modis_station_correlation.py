@@ -45,62 +45,63 @@ for station_dir in WQ_ROOT.iterdir():
 
     try:
 
-        df = pd.read_csv(
-            csv_file,
-            low_memory=False
-        )
-
-        cols = {
-            c.lower(): c
-            for c in df.columns
-        }
-
-        df.columns = [
-            c.lower()
-            for c in df.columns
-    ]
-        # Keep only chlorophyll measurements
         df = df[
-            df["parameter"]
-            .astype(str)
-            .str.upper()
-            .eq("CHLA")
-        ]
-            # Keep only surface observations
-        df = df[
-            df["layer"]
-            .astype(str)
-            .str.upper()
-            .eq("S")
+            (
+                df["parameter"]
+                .astype(str)
+                .str.upper()
+                .eq("CHLA")
+            )
+            &
+            (
+                df["layer"]
+                .astype(str)
+                .str.upper()
+                .eq("S")
+            )
         ]
 
         if len(df) == 0:
             continue
 
         records.append(
-            df[[
-                cols["sampledate"],
-                cols["latitude"],
-                cols["longitude"],
-                cols["measurevalue"]
-            ]]
+            df[
+                [
+                    "SampleDate",
+                    "latitude",
+                    "longitude",
+                    "measureValue",
+                ]
+            ]
             .rename(
                 columns={
-                    cols["sampledate"]: "date",
-                    cols["latitude"]: "lat",
-                    cols["longitude"]: "lon",
-                    cols["measurevalue"]: "station_chla"
+                    "SampleDate": "date",
+                    "latitude": "lat",
+                    "longitude": "lon",
+                    "measureValue": "station_chla",
                 }
             )
             .assign(station=station)
         )
 
-    except Exception:
-        continue
+    except Exception as e:
+        print(csv_file)
+        print(e)
 
 station_df = pd.concat(
     records,
     ignore_index=True
+)
+print(station_df.head())
+
+print(
+    "Stations:",
+    station_df["station"].nunique()
+)
+
+print(
+    "Observations:",
+    len(station_df)
 )
 
 station_df["date"] = pd.to_datetime(
