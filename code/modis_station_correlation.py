@@ -23,70 +23,147 @@ MODIS_ROOT = Path(
     "/glade/derecho/scratch/zacharys/HAB_Prediction/data/modis"
 )
 
-# =====================================================
-# LOAD STATION CHLA
-# =====================================================
-
 records = []
 
 for station_dir in WQ_ROOT.iterdir():
 
     if not station_dir.is_dir():
         continue
+
+    # only mainstem Chesapeake stations
     if not station_dir.name.startswith("CB"):
         continue
 
     station = station_dir.name
 
-    csv_file = station_dir / f"{station}_{YEAR}.csv"
+    csv_file = (
+        station_dir /
+        f"{station}_{YEAR}.csv"
+    )
 
     if not csv_file.exists():
         continue
 
     try:
 
+        df = pd.read_csv(
+            csv_file,
+            low_memory=False
+        )
+
+        # --------------------------------------
+        # CHLA only
+        # --------------------------------------
+
         df = df[
-            (
-                df["parameter"]
-                .astype(str)
-                .str.upper()
-                .eq("CHLA")
-            )
-            &
-            (
-                df["layer"]
-                .astype(str)
-                .str.upper()
-                .eq("S")
-            )
+            df["parameter"]
+            .astype(str)
+            .str.upper()
+            .eq("CHLA")
+        ]
+
+        # --------------------------------------
+        # Surface only
+        # --------------------------------------
+
+        df = df[
+            df["layer"]
+            .astype(str)
+            .str.upper()
+            .eq("S")
         ]
 
         if len(df) == 0:
             continue
 
-        records.append(
-            df[
-                [
-                    "SampleDate",
-                    "latitude",
-                    "longitude",
-                    "measureValue",
-                ]
+        temp = df[
+            [
+                "SampleDate",
+                "latitude",
+                "longitude",
+                "measureValue",
             ]
-            .rename(
-                columns={
-                    "SampleDate": "date",
-                    "latitude": "lat",
-                    "longitude": "lon",
-                    "measureValue": "station_chla",
-                }
-            )
-            .assign(station=station)
-        )
+        ].copy()
+
+        temp.columns = [
+            "date",
+            "lat",
+            "lon",
+            "station_chla",
+        ]
+
+        temp["station"] = station
+
+        records.append(temp)
 
     except Exception as e:
-        print(csv_file)
+
+        print(
+            f"\nError reading {csv_file}"
+        )
+
         print(e)
+
+# ------------------------------------------
+# combine
+# ------------------------------------------
+
+if len(records) == 0:
+
+    raise RuntimeError(
+        "No CHLA surface observations loaded."
+    )
+
+station_df = pd.concat(
+    records,
+    ignore_index=True
+)
+
+station_df["date"] = pd.to_datetime(
+    station_df["date"]
+)
+
+station_df["station_chla"] = pd.to_numeric(
+    station_df["station_chla"],
+    errors="coerce"
+)
+
+station_df = station_df.dropna(
+    subset=[
+        "station_chla",
+        "lat",
+        "lon",
+    ]
+)
+
+print()
+
+print(
+    f"{len(station_df):,} surface CHLA observations"
+)
+
+print()
+
+print(
+    "Stations:"
+)
+
+print(
+    station_df["station"]
+    .nunique()
+)
+
+print()
+
+print(
+    station_df[
+        [
+            "station",
+            "date",
+            "station_chla",
+        ]
+    ].head()
+)
 
 station_df = pd.concat(
     records,
