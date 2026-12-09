@@ -1,0 +1,5 @@
+season,mean_chlorophyll,median_chlorophyll,p90_chlorophyll,pixels_observed,total_observations
+Winter,12.13538,11.589009,21.57391,1059,500425
+Spring,13.061056,13.449217,23.056255,993,430165
+Summer,15.144656,12.48632,33.900753,946,369364
+Fall,12.271779,10.26316,24.574453,1049,617168
