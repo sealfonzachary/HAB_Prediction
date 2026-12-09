@@ -55,13 +55,23 @@ for station_dir in WQ_ROOT.iterdir():
             for c in df.columns
         }
 
+        df.columns = [
+            c.lower()
+            for c in df.columns
+    ]
+        # Keep only chlorophyll measurements
         df = df[
-            df[
-                cols["parameter"]
-            ]
+            df["parameter"]
             .astype(str)
             .str.upper()
             .eq("CHLA")
+        ]
+            # Keep only surface observations
+        df = df[
+            df["layer"]
+            .astype(str)
+            .str.upper()
+            .eq("S")
         ]
 
         if len(df) == 0:
