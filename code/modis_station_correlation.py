@@ -1,296 +1,307 @@
 from pathlib import Path
+
+import numpy as np
 import pandas as pd
-import seaborn as sns
+import xarray as xr
 import matplotlib.pyplot as plt
+
+from scipy.stats import pearsonr, spearmanr
+from sklearn.metrics import mean_absolute_error
+from sklearn.metrics import mean_squared_error
 
 # =====================================================
 # SETTINGS
 # =====================================================
 
+YEAR = 2020
+
 WQ_ROOT = Path(
     "/glade/derecho/scratch/zacharys/HAB_Prediction/data/wq_by_station"
 )
 
-INVENTORY = pd.read_csv(
-    "/glade/u/home/zacharys/HAB_Prediction/data/analysis/station_inventory.csv"
-)
-
-MIN_YEARS = 20
-
-VARIABLES = [
-    "CHLA",
-    "WTEMP",
-    "SALINITY",
-    "DO",
-    "TN",
-    "TP",
-    "SECCHI",
-    "TSS",
-    "DIN",
-    "NH4F",
-    "NO3F",
-    "PO4F"
-]
-
-# =====================================================
-# FILTER STATIONS
-# =====================================================
-
-good_stations = set(
-    INVENTORY.loc[
-        INVENTORY["years_present"] >= MIN_YEARS,
-        "station"
-    ]
-)
-
-print(
-    f"{len(good_stations)} stations retained"
+MODIS_ROOT = Path(
+    "/glade/derecho/scratch/zacharys/HAB_Prediction/data/modis"
 )
 
 # =====================================================
-# LOAD DATA
+# LOAD STATION CHLA
 # =====================================================
 
 records = []
 
-for station in sorted(good_stations):
+for station_dir in WQ_ROOT.iterdir():
 
-    station_dir = WQ_ROOT / station
-
-    if not station_dir.exists():
+    if not station_dir.is_dir():
         continue
 
-    for csv_file in station_dir.glob("*.csv"):
+    station = station_dir.name
 
-        try:
+    csv_file = station_dir / f"{station}_{YEAR}.csv"
 
-            df = pd.read_csv(
-                csv_file,
-                low_memory=False
+    if not csv_file.exists():
+        continue
+
+    try:
+
+        df = pd.read_csv(
+            csv_file,
+            low_memory=False
+        )
+
+        cols = {
+            c.lower(): c
+            for c in df.columns
+        }
+
+        df = df[
+            df[
+                cols["parameter"]
+            ]
+            .astype(str)
+            .str.upper()
+            .eq("CHLA")
+        ]
+
+        if len(df) == 0:
+            continue
+
+        records.append(
+            df[[
+                cols["sampledate"],
+                cols["latitude"],
+                cols["longitude"],
+                cols["measurevalue"]
+            ]]
+            .rename(
+                columns={
+                    cols["sampledate"]: "date",
+                    cols["latitude"]: "lat",
+                    cols["longitude"]: "lon",
+                    cols["measurevalue"]: "station_chla"
+                }
             )
+            .assign(station=station)
+        )
 
-            df.columns = [
-                c.lower()
-                for c in df.columns
-            ]
+    except Exception:
+        continue
 
-            df = df[
-                [
-                    "sampledate",
-                    "parameter",
-                    "measurevalue"
-                ]
-            ]
-
-            df["parameter"] = (
-                df["parameter"]
-                .astype(str)
-                .str.upper()
-            )
-
-            df = df[
-                df["parameter"].isin(
-                    VARIABLES
-                )
-            ]
-
-            if len(df):
-
-                df["station"] = station
-
-                records.append(df)
-
-        except Exception:
-            pass
-
-# =====================================================
-# COMBINE
-# =====================================================
-
-df = pd.concat(
+station_df = pd.concat(
     records,
     ignore_index=True
 )
 
-print(
-    f"{len(df):,} records loaded"
+station_df["date"] = pd.to_datetime(
+    station_df["date"]
 )
 
-df["sampledate"] = pd.to_datetime(
-    df["sampledate"],
+station_df["station_chla"] = pd.to_numeric(
+    station_df["station_chla"],
     errors="coerce"
 )
 
-df["measurevalue"] = pd.to_numeric(
-    df["measurevalue"],
-    errors="coerce"
-)
-
-# =====================================================
-# MONTHLY AGGREGATION
-# =====================================================
-
-df["month"] = (
-    df["sampledate"]
-    .dt.to_period("M")
-)
-
-wide = (
-    df.pivot_table(
-        index=[
-            "station",
-            "month"
-        ],
-        columns="parameter",
-        values="measurevalue",
-        aggfunc="mean"
-    )
-    .reset_index()
+station_df = station_df.dropna(
+    subset=["station_chla"]
 )
 
 print(
-    f"{len(wide):,} station-month records"
+    f"{len(station_df):,} station CHLA observations"
 )
 
 # =====================================================
-# CORRELATIONS
+# MATCH MODIS
 # =====================================================
 
-available = [
-    v for v in VARIABLES
-    if v in wide.columns
-]
+matches = []
 
-corr = (
-    wide[available]
-    .corr(
-        method="spearman"
+for day, group in station_df.groupby("date"):
+
+    fname = (
+        f"AQUA_MODIS.{day:%Y%m%d}.L3m.DAY.CHL.chlor_a.4km.nc"
+    )
+
+    nc_file = MODIS_ROOT / fname
+
+    if not nc_file.exists():
+        continue
+
+    try:
+
+        ds = xr.open_dataset(
+            nc_file
+        )
+
+        chlor = ds["chlor_a"]
+
+        for row in group.itertuples():
+
+            try:
+
+                modis_val = (
+                    chlor.sel(
+                        lat=row.lat,
+                        lon=row.lon,
+                        method="nearest"
+                    )
+                    .values
+                    .item()
+                )
+
+                if np.isfinite(modis_val):
+
+                    matches.append(
+                        {
+                            "station": row.station,
+                            "date": row.date,
+                            "station_chla": row.station_chla,
+                            "modis_chla": modis_val
+                        }
+                    )
+
+            except Exception:
+                pass
+
+        ds.close()
+
+    except Exception:
+        pass
+
+# =====================================================
+# RESULTS
+# =====================================================
+
+matches = pd.DataFrame(matches)
+'''
+matches.to_csv(
+    f"modis_station_matches_{YEAR}.csv",
+    index=False
+)
+'''
+print(
+    f"{len(matches):,} MODIS-station matches"
+)
+
+if len(matches) < 10:
+
+    raise SystemExit(
+        "Too few matches."
+    )
+
+# =====================================================
+# STATISTICS
+# =====================================================
+
+pearson = pearsonr(
+    matches["station_chla"],
+    matches["modis_chla"]
+)[0]
+
+spearman = spearmanr(
+    matches["station_chla"],
+    matches["modis_chla"]
+)[0]
+
+rmse = np.sqrt(
+    mean_squared_error(
+        matches["station_chla"],
+        matches["modis_chla"]
     )
 )
 
-corr.to_csv(
-    "correlation_matrix.csv"
+mae = mean_absolute_error(
+    matches["station_chla"],
+    matches["modis_chla"]
 )
 
+bias = (
+    matches["modis_chla"]
+    -
+    matches["station_chla"]
+).mean()
+
+summary = pd.DataFrame([{
+    "year": YEAR,
+    "n_matches": len(matches),
+    "pearson_r": pearson,
+    "spearman_r": spearman,
+    "rmse": rmse,
+    "mae": mae,
+    "bias": bias
+}])
+'''
+summary.to_csv(
+    f"modis_validation_summary_{YEAR}.csv",
+    index=False
+)
+'''
+print("\nValidation Results\n")
+print(summary)
+
 # =====================================================
-# HEATMAP
+# SCATTERPLOT
 # =====================================================
 
 plt.figure(
-    figsize=(10,8)
+    figsize=(6,6)
 )
 
-sns.heatmap(
-    corr,
-    annot=True,
-    cmap="RdBu_r",
-    center=0,
-    vmin=-1,
-    vmax=1,
-    square=True
+plt.scatter(
+    matches["station_chla"],
+    matches["modis_chla"],
+    s=8,
+    alpha=0.3
+)
+
+mx = max(
+    matches["station_chla"].max(),
+    matches["modis_chla"].max()
+)
+
+plt.plot(
+    [0,mx],
+    [0,mx],
+    "r--"
+)
+
+plt.xlabel(
+    "Station CHLA"
+)
+
+plt.ylabel(
+    "MODIS CHLA"
 )
 
 plt.title(
-    "Chesapeake Bay Water Quality Correlations\n(Station-Month Means, Spearman)"
+    f"MODIS vs Station Chlorophyll ({YEAR})\n"
+    f"Pearson={pearson:.2f}  "
+    f"RMSE={rmse:.2f}"
 )
 
 plt.tight_layout()
 
 plt.savefig(
-    "correlation_heatmap.png",
+    f"modis_validation_scatter_{YEAR}.png",
     dpi=300
 )
 
 plt.close()
 
-# =====================================================
-# CHLA RELATIONSHIPS
-# =====================================================
+print(
+    f"\nPearson r  = {pearson:.3f}"
+)
 
-if "CHLA" in corr.columns:
+print(
+    f"Spearman r = {spearman:.3f}"
+)
 
-    chla = (
-        corr["CHLA"]
-        .drop("CHLA")
-        .sort_values(
-            ascending=False
-        )
-        .reset_index()
-    )
+print(
+    f"RMSE       = {rmse:.3f}"
+)
 
-    chla.columns = [
-        "variable",
-        "spearman_r"
-    ]
+print(
+    f"MAE        = {mae:.3f}"
+)
 
-    chla.to_csv(
-        "chla_correlations.csv",
-        index=False
-    )
-
-    print("\nCHLA Relationships")
-
-    print(chla)
-
-# =====================================================
-# SCATTERPLOTS FOR KEY DRIVERS
-# =====================================================
-
-for var in [
-    "TN",
-    "TP",
-    "WTEMP",
-    "SALINITY",
-    "SECCHI"
-]:
-
-    if var not in wide.columns:
-        continue
-
-    subset = wide[
-        ["CHLA", var]
-    ].dropna()
-
-    if len(subset) < 100:
-        continue
-
-    plt.figure(
-        figsize=(5,5)
-    )
-
-    plt.scatter(
-        subset[var],
-        subset["CHLA"],
-        s=5,
-        alpha=0.3
-    )
-
-    r = subset.corr(
-        method="spearman"
-    ).iloc[0,1]
-
-    plt.title(
-        f"CHLA vs {var}\nSpearman r = {r:.2f}"
-    )
-
-    plt.xlabel(var)
-    plt.ylabel("CHLA")
-
-    plt.tight_layout()
-
-    plt.savefig(
-        f"CHLA_vs_{var}.png",
-        dpi=300
-    )
-
-    plt.close()
-
-print("\nFiles written:")
-print("  correlation_matrix.csv")
-print("  correlation_heatmap.png")
-print("  chla_correlations.csv")
-print("  CHLA_vs_TN.png")
-print("  CHLA_vs_TP.png")
-print("  CHLA_vs_WTEMP.png")
-print("  CHLA_vs_SALINITY.png")
-print("  CHLA_vs_SECCHI.png")
+print(
+    f"Bias       = {bias:.3f}"
+)
