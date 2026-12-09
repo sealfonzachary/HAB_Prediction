@@ -17,11 +17,63 @@ data/
 └── analysis/              station inventory, maps and summary tables
 ```
 
+**Water quality stations (`data/wq_by_station/`)**
+The combined file has about 11 million rows from 1,478 stations and 95 parameters, covering 2000 to 2025. Each station gets its own folder with one CSV per year, and each row is a single measurement (station, date, layer, parameter, value, unit). Chlorophyll-a (`CHLA`, in µg/L) is the only chlorophyll parameter, with about 186,500 measurements from 1,020 stations. Besides chlorophyll, the variables I use are WTEMP, SALINITY, DO, TN, TP, SECCHI, TSS, DIN, NH4F, NO3F and PO4F.
+
 **MODIS (`data/modis/`)**
 Daily Aqua chlorophyll-a (`chlor_a`, mg/m3) at 4 km resolution, 2002 to 2025. Files are named like `AQUA_MODIS.20161202.L3m.DAY.CHL.chlor_a.4km.nc`. Cloud cover leaves gaps, so on any given day many pixels are empty.
 
-**Water quality (`data/wq_by_station/`)**
-One folder for every monitoring station, covering both the main Bay and its tributaries. Each folder has one CSV per year, and most stations have every year from 2000 to 2025. Each row is one measurement (station, date, layer, parameter, value, unit). The variables I use are CHLA, WTEMP, SALINITY, DO, TN, TP, SECCHI, TSS, DIN, NH4F, NO3F and PO4F.
+## Short analysis
+
+### The station data
+
+The 1,478 stations are not one network. They come from several monitoring programs, and the station names show which. Two groups do most of the work:
+
+- **Bay Program tributary codes** (TF, RET, LE, WE, WT, ET, EE): 103 stations.
+- **Main-stem stations** (CB): 42 stations.
+
+Almost all of these 145 stations have long chlorophyll records. The top ones have a good chlorophyll year in every year from 2000 to 2025, and together they span the whole length of the Bay, from about 37.9°N to 39.35°N. The other groups are mostly short-record or occasional stations. Of the 1,020 stations with chlorophyll, only 233 have at least 15 years with at least 6 samples, and the rest are a mix of programs that sampled for a few years or in one area.
+
+Chlorophyll sampling has been steady over time at around 6,000 to 8,700 measurements a year, even though the total number of stations rose from 283 in 2000 to over 700 by 2023. Most of the new stations were added for other parameters, not chlorophyll. The one visible dip is 2020, with only 4,611 chlorophyll measurements.
+
+Chlorophyll values are strongly skewed:
+
+| Percentile | Chlorophyll (µg/L) |
+|---|---|
+| Median | 7.4 |
+| 75% | 14.2 |
+| 90% | 27.2 |
+| 95% | 40.7 |
+| 99% | 83.8 |
+| Max | 1,340 |
+
+A few extreme values pull the mean up, so I use Spearman correlation and medians where I can. It also means the choice of what counts as a "bloom" matters. A threshold near the median-to-75th-percentile range (the salinity zone thresholds are 4 to 12 µg/L) flags a large share of samples, while a cutoff near the 95th percentile (about 40 µg/L) flags far fewer.
+
+### The satellite data
+
+MODIS covers the whole Bay every day on a regular 4 km grid, from 2002 to 2025. Each pixel is an average over roughly 16 square kilometers, so it works well in the open mainstem but poorly in narrow tributaries, where pixels are mixed with land. It only measures chlorophyll, and only near the surface. Clouds remove a lot of days, so it is a daily product with many holes.
+
+### How they compare
+
+The two datasets are good at different things.
+
+- **Stations** give a direct, lab-measured chlorophyll value together with the nutrients, temperature, salinity and clarity around it. The cost is that it comes from a single point, every few weeks.
+- **MODIS** gives full spatial coverage and a chance to see a bloom between station visits. The cost is that chlorophyll is estimated from ocean color, which is known to be less reliable in turbid or high-sediment water like the upper Bay and tributaries.
+
+Comparing them is not apples to apples. A station value is a point sample from a particular depth and time, while a MODIS value is a 4 km surface average from a single afternoon overpass, so some disagreement is expected even if both are right. Agreement should also vary by salinity zone, which is why the validation is the first thing to break down by zone.
+
+### Which to use where
+
+- **Stations** for tributaries and shorelines, the turbid upper Bay, anything involving nutrients, oxygen or salinity, long-term trends, and as ground truth for checking the satellite.
+- **MODIS** for spatial patterns across the open Bay, filling in the space between stations, seasonal maps, and catching bloom timing between visits.
+- **Both together** for prediction: stations supply the drivers (nutrients, temperature, salinity) and the lag relationships, and MODIS supplies the spatial chlorophyll.
+
+### Notes on using the data
+
+- MODIS starts in 2002, so the station chlorophyll from 2000 and 2001 (about 15,000 measurements) can't be compared with it.
+- The validation script currently uses 2020, which has the fewest chlorophyll measurements of any year, so a typical year or several years would be a better test.
+- The number of matched station and satellite pairs will be much smaller than the 186,500 station measurements, because a same-day match is needed and clouds remove many days.
+- Many stations have chlorophyll for only a few years, so the long-record stations are the ones to use for the correlation and lag analyses.
 
 ## Scripts
 
