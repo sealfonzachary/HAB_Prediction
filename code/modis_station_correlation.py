@@ -33,6 +33,8 @@ for station_dir in WQ_ROOT.iterdir():
 
     if not station_dir.is_dir():
         continue
+    if not station_dir.name.startswith("CB"):
+        continue
 
     station = station_dir.name
 
