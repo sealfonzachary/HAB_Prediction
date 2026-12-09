@@ -47,7 +47,6 @@ Chlorophyll values are strongly skewed:
 | 99% | 83.8 |
 | Max | 1,340 |
 
-A few extreme values pull the mean up, so I use Spearman correlation and medians where I can. It also means the choice of what counts as a "bloom" matters. A threshold near the median-to-75th-percentile range (the salinity zone thresholds are 4 to 12 µg/L) flags a large share of samples, while a cutoff near the 95th percentile (about 40 µg/L) flags far fewer.
 
 ### The satellite data
 
@@ -60,7 +59,7 @@ The two datasets are good at different things.
 - **Stations** give a direct, lab-measured chlorophyll value together with the nutrients, temperature, salinity and clarity around it. The cost is that it comes from a single point, every few weeks.
 - **MODIS** gives full spatial coverage and a chance to see a bloom between station visits. The cost is that chlorophyll is estimated from ocean color, which is known to be less reliable in turbid or high-sediment water like the upper Bay and tributaries.
 
-Comparing them is not apples to apples. A station value is a point sample from a particular depth and time, while a MODIS value is a 4 km surface average from a single afternoon overpass, so some disagreement is expected even if both are right. Agreement should also vary by salinity zone, which is why the validation is the first thing to break down by zone.
+A station value is a point sample from a particular depth and time, while a MODIS value is a 4 km surface average from a single afternoon overpass, so some disagreement is expected even if both are right. Agreement should also vary by salinity zone, which is why the validation is the first thing to break down by zone.
 
 ### Which to use where
 
